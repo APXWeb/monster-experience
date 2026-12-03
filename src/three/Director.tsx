@@ -41,6 +41,7 @@ export function Director() {
   const smoothT = useRef(0)
   const look = useRef(new THREE.Vector3())
   const first = useRef(true)
+  const warming = useRef(false)
 
   useEffect(() => {
     // Test hook for the review scripts.
@@ -63,8 +64,9 @@ export function Director() {
     frame.reduced = motion.reduced
 
     // Journey progress, lightly damped so wheel steps never read as jumps.
-    const target = scroll.journey
-    if (first.current) smoothT.current = target
+    const target = frame.warm ?? scroll.journey
+    if (first.current || warming.current) smoothT.current = target
+    warming.current = frame.warm !== null
     smoothT.current += (target - smoothT.current) * (1 - Math.exp(-dt * (motion.reduced ? 30 : 9)))
     const t = Math.abs(smoothT.current - target) < 1e-5 ? target : smoothT.current
     frame.t = t
@@ -93,6 +95,14 @@ export function Director() {
       camPos.x += (Math.sin(frame.time * 0.21) * 0.05 + frame.pointer.x * 0.09) * k
       camPos.y += (Math.cos(frame.time * 0.17) * 0.035 + frame.pointer.y * 0.05) * k
     }
+
+    if (frame.impact > 0.004) {
+      const a = frame.impact * frame.impact * 0.02
+      camPos.y -= Math.cos(frame.time * 92) * a
+      camTarget.y -= Math.cos(frame.time * 92) * a * 0.8
+      camTarget.x += Math.sin(frame.time * 71) * a * 0.35
+    }
+    frame.impact *= Math.exp(-dt * 8)
 
     if (first.current || !motion.reduced) {
       camera.position.copy(camPos)

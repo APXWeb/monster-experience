@@ -39,6 +39,10 @@ export const frame = {
   colorB: new THREE.Color('#2c5a12'),
   /** 0..1 how much the four line colours split the light during the hand-off. */
   split: 0,
+  /** Under the loader, the warm-up plays the journey at this progress instead of the scroll's. */
+  warm: null as number | null,
+  /** Press contact: set to 1 by the strike, decays by itself. */
+  impact: 0,
   pointer: new THREE.Vector2(),
 }
 

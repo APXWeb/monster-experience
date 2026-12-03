@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 const [url, out, w, h, mobile] = process.argv.slice(2)
 fs.mkdirSync(out, { recursive: true })
-const exe = path.join(process.env.LOCALAPPDATA, 'ms-playwright', 'chromium-1243', 'chrome-win64', 'chrome.exe')
+const exe = path.join(process.env.LOCALAPPDATA, 'ms-playwright', fs.readdirSync(path.join(process.env.LOCALAPPDATA, 'ms-playwright')).filter((d) => /^chromium-/.test(d)).sort().at(-1), 'chrome-win64', 'chrome.exe')
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const ctx = await browser.newContext(mobile ? { ...devices['Pixel 7'], viewport: { width: +w, height: +h } } : { viewport: { width: +w, height: +h } })
 const page = await ctx.newPage()

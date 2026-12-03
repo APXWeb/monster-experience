@@ -1,7 +1,8 @@
 // Finish-review evidence: node scripts/review-captures.mjs
+import fs from 'node:fs'
 import { chromium, devices } from 'playwright-core'
 import path from 'node:path'
-const exe = path.join(process.env.LOCALAPPDATA, 'ms-playwright', 'chromium-1243', 'chrome-win64', 'chrome.exe')
+const exe = path.join(process.env.LOCALAPPDATA, 'ms-playwright', fs.readdirSync(path.join(process.env.LOCALAPPDATA, 'ms-playwright')).filter((d) => /^chromium-/.test(d)).sort().at(-1), 'chrome-win64', 'chrome.exe')
 const out = '.impeccable/review'
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })
 async function run(name, opts, shots) {

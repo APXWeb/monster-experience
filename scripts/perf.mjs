@@ -1,8 +1,9 @@
 // Frame-time sweep across the whole page: node scripts/perf.mjs <url> <w> <h> [cpuThrottle]
+import fs from 'node:fs'
 import { chromium } from 'playwright-core'
 import path from 'node:path'
 const [url, w, h, thr] = process.argv.slice(2)
-const exe = path.join(process.env.LOCALAPPDATA, 'ms-playwright', 'chromium-1243', 'chrome-win64', 'chrome.exe')
+const exe = path.join(process.env.LOCALAPPDATA, 'ms-playwright', fs.readdirSync(path.join(process.env.LOCALAPPDATA, 'ms-playwright')).filter((d) => /^chromium-/.test(d)).sort().at(-1), 'chrome-win64', 'chrome.exe')
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: +w, height: +h } })
 if (thr) { const s = await page.context().newCDPSession(page); await s.send('Emulation.setCPUThrottlingRate', { rate: +thr }) }

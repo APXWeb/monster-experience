@@ -27,7 +27,7 @@ export function JourneyCan({ onReady }: { onReady?: () => void }) {
   const lidMat = useMemo(() => makeMetalMaterial(uniforms, '#c8ccd0', 0.42), [uniforms])
   const tabMat = useMemo(() => makeMetalMaterial(uniforms, '#9aa0a6', 0.3), [uniforms])
   const ringMat = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: new THREE.Color('#9dff3c').multiplyScalar(3), transparent: true, opacity: 0, depthWrite: false }),
+    () => new THREE.MeshBasicMaterial({ color: new THREE.Color('#eaffd8').multiplyScalar(1.2), transparent: true, opacity: 0, depthWrite: false }),
     [],
   )
 
@@ -85,7 +85,7 @@ export function JourneyCan({ onReady }: { onReady?: () => void }) {
 
     const mesh = g.getObjectByName('body') as THREE.Mesh
     const mat = mesh.material as THREE.MeshPhysicalMaterial
-    mat.normalScale.setScalar(c.wet * 0.55)
+    mat.normalScale.setScalar(c.wet * (tier.low ? 0.55 : 0.85))
     // Raw drawn aluminium is satin and bright; the varnished, printed can is glossier.
     mat.roughness = 0.3 - c.printBase * 0.1 - c.wet * 0.03
     mat.envMapIntensity = frame.mood.env * 1.05 * (1 + frame.mood.metal * 0.9)
@@ -121,7 +121,7 @@ export function JourneyCan({ onReady }: { onReady?: () => void }) {
         <mesh geometry={parts.score} material={tabMat} />
       </group>
       <mesh ref={printRing} material={ringMat} rotation={[Math.PI / 2, 0, 0]} visible={false}>
-        <torusGeometry args={[0.37, 0.006, 8, 96]} />
+        <torusGeometry args={[0.36, 0.0028, 8, 160]} />
       </mesh>
     </group>
   )

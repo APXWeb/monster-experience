@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 const out = '.review/modes'
 fs.mkdirSync(out, { recursive: true })
-const exe = path.join(process.env.LOCALAPPDATA, 'ms-playwright', 'chromium-1243', 'chrome-win64', 'chrome.exe')
+const exe = path.join(process.env.LOCALAPPDATA, 'ms-playwright', fs.readdirSync(path.join(process.env.LOCALAPPDATA, 'ms-playwright')).filter((d) => /^chromium-/.test(d)).sort().at(-1), 'chrome-win64', 'chrome.exe')
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })
 for (const mode of ['nogl', 'reduced']) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: mode === 'reduced' ? 'reduce' : 'no-preference' })

@@ -26,13 +26,28 @@ Parâmetros de teste: `?nogl` força o caminho sem WebGL; `?lite` força o perfi
 | Diretor: resolve o estado de cada quadro | `src/three/Director.tsx`, `src/three/frame.ts` |
 | Lata: perfis de torno com morph disco → copo → parede → fundo → gargalo | `src/three/can/profiles.ts`, `lathe.ts`, `parts.ts` |
 | Materiais (impressão em etapas, dissolução, projeção das embalagens oficiais) | `src/three/can/materials.ts`, `textures.ts` |
-| Cenas | `src/three/scenes/` (Origin, Press, FillLine, RevealLight, Catalog3D, Atmosphere, JourneyCan) |
+| Cenas | `src/three/scenes/` (Fluid, Lab, Press, FillLine, RevealLight, Catalog3D, Atmosphere, JourneyCan; `Origin` é o líquido do nível leve) |
+| Maquinário e vidraria | modelados no Blender por `tools/blender/build_plant.py`; materiais em `src/three/plant.ts` |
 | Palco, pós-processamento, DPR adaptativo, aquecimento de shaders | `src/three/Stage.tsx`, `Precompile.tsx` |
 | DOM: abertura/etapas, catálogo, ficha, encerramento | `src/sections/` |
 
 A cena inteira é função do progresso do scroll: subir o scroll reproduz o filme ao contrário,
 quadro a quadro (há um teste de diferença de pixels para isso). A lata do catálogo segue um
 elemento DOM (`#can-slot`), então o layout responsivo manda e o 3D acompanha.
+
+## Modelos 3D
+
+Prensa, ferramentas, vidraria, válvulas de envase, recravadeira e esteira saem de um único script do Blender.
+O script gera o arquivo editável em `assets-src/plant.blend`, que fica fora do git.
+
+```bash
+blender -b -P tools/blender/build_plant.py -- assets-src/plant.blend assets-src/plant-raw.glb
+npx @gltf-transform/cli meshopt assets-src/plant-raw.glb public/models/plant.glb --level high
+```
+
+O líquido do nível alto (`Fluid.tsx`) é um conjunto de partículas desenhado como superfície contínua em espaço
+de tela; celulares e placas simples usam a versão leve. Sob o loader, `Precompile.tsx` percorre as estações
+para que nenhum shader seja compilado durante o scroll.
 
 ## Fontes
 

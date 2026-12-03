@@ -1,8 +1,10 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { frame, LINE_COLORS } from '../frame'
 import { FLOOR_Y } from '../timeline'
+import { tier } from '../tier'
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 
 /**
  * Backdrop, haze, dust and floor. The backdrop is a screen-space quad drawn first:
@@ -23,16 +25,14 @@ float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float glow(vec2 p, vec2 c, vec2 s){ vec2 d = (p - c) / s; return exp(-dot(d, d)); }
 void main(){
   vec2 p = vUv; vec2 q = vec2((p.x - 0.5) * uAspect, p.y);
-  vec3 col = vec3(0.012, 0.016, 0.015);
-  // graphite falloff toward the top
-  col += vec3(0.02, 0.024, 0.023) * smoothstep(1.1, 0.0, p.y);
-  // rising volumetric glow behind the subject
+  // a black seamless backdrop with one pool of light behind the subject
+  vec3 col = vec3(0.0035, 0.0042, 0.0042);
   vec2 f = vec2((uFocus.x - 0.5) * uAspect, uFocus.y);
-  float g = glow(q, f + vec2(0.0, -0.32), vec2(0.62, 0.55));
-  float g2 = glow(q, f + vec2(-0.25, -0.62), vec2(1.1, 0.32));
-  float breathe = 0.92 + 0.08 * sin(uTime * 0.4);
-  vec3 glowCol = mix(uB, uA, 0.55);
-  col += glowCol * (g * 0.11 + g2 * 0.045) * uHaze * breathe * (1.0 - uDark * 0.8);
+  float breathe = 0.96 + 0.04 * sin(uTime * 0.4);
+  float g = glow(q, f + vec2(0.06, 0.02), vec2(0.62, 0.66));
+  float g2 = glow(q, f + vec2(0.0, -0.1), vec2(1.35, 0.95));
+  vec3 tone = mix(vec3(0.62, 0.72, 0.66), mix(uB, uA, 0.6), 0.36);
+  col += tone * (g * 0.05 + g2 * 0.022) * uHaze * breathe * (1.0 - uDark * 0.8);
   // split light into the four lines
   if (uSplit > 0.001) {
     float w = uAspect * 0.95;
@@ -94,7 +94,7 @@ export function Backdrop() {
     u.uFocus.value.copy(focus.current)
   })
   return (
-    <mesh frustumCulled={false} renderOrder={-1000} material={mat}>
+    <mesh frustumCulled={false} renderOrder={-1000} material={mat} userData={{ noAO: true, noMirror: true }}>
       <planeGeometry args={[2, 2]} />
     </mesh>
   )
@@ -204,6 +204,70 @@ export function Floor() {
   )
 }
 
+/**
+ * Polished floor (high tier): a real mirror of the scene, blurred with distance from
+ * the contact and dimmed, so objects sit on something instead of floating in black.
+ */
+export function MirrorFloor() {
+  const mirror = useMemo(() => {
+    const m = new Reflector(new THREE.PlaneGeometry(34, 12), {
+      textureWidth: 1280,
+      textureHeight: 720,
+      multisample: 4,
+      clipBias: 0.001,
+      shader: {
+        name: 'SatinFloor',
+        uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uAmt: { value: 1 } },
+        vertexShader: /* glsl */ `uniform mat4 textureMatrix; varying vec4 vP; varying vec3 vW;
+          void main(){ vP = textureMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: /* glsl */ `uniform sampler2D tDiffuse; uniform float uAmt; varying vec4 vP; varying vec3 vW;
+          float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+          void main(){
+            vec2 uv = vP.xy / vP.w; vec3 c = vec3(0.0); float w = 0.0;
+            float a0 = ign(gl_FragCoord.xy) * 6.2831853;
+            for (int i = 0; i < 20; i++) {
+              float r = sqrt((float(i) + 0.5) / 20.0); float a = a0 + float(i) * 2.399963;
+              c += min(texture2D(tDiffuse, uv + vec2(cos(a) * 0.006, sin(a) * 0.02) * r).rgb, vec3(3.0)); w += 1.0;
+            }
+            vec3 V = normalize(cameraPosition - vW);
+            float fres = 0.1 + 0.5 * pow(1.0 - V.y, 4.0);
+            float fade = smoothstep(-7.0, -2.0, vW.z) * smoothstep(4.5, 2.0, vW.z);
+            gl_FragColor = vec4(c / w * fres * fade * uAmt, 1.0);
+          }`,
+      },
+    })
+    m.rotation.x = -Math.PI / 2
+    m.position.set(7, FLOOR_Y, -1.5)
+    const mat = m.material as THREE.ShaderMaterial
+    mat.transparent = true
+    mat.blending = THREE.AdditiveBlending
+    mat.depthWrite = false
+    m.userData.noAO = true
+    const render = m.onBeforeRender
+    const hidden: THREE.Object3D[] = []
+    m.onBeforeRender = function (gl, scene, camera, ...rest) {
+      // screen-space layers have no mirror image
+      scene.traverse((o) => {
+        if (o.userData.noMirror && o.visible) {
+          o.visible = false
+          hidden.push(o)
+        }
+      })
+      render.call(this, gl, scene, camera, ...rest)
+      for (const o of hidden) o.visible = true
+      hidden.length = 0
+    }
+    return m
+  }, [])
+  useEffect(() => () => mirror.dispose(), [mirror])
+  useFrame(() => {
+    const k = 1 - frame.catalog
+    mirror.visible = k > 0.01
+    ;(mirror.material as THREE.ShaderMaterial).uniforms.uAmt.value = k * (1 - frame.mood.dark * 0.3)
+  })
+  return <primitive object={mirror} />
+}
+
 /** Key, rim and fill lights, steered by the mood and the palette. */
 export function Lights() {
   const key = useRef<THREE.SpotLight>(null)
@@ -219,17 +283,17 @@ export function Lights() {
     rimTarget.position.copy(keyTarget.position)
     const k = key.current!
     k.position.set(p.x - 2.6, p.y + 4.2, p.z + 3.2)
-    k.intensity = 50 * (0.55 + frame.mood.key * 0.45) * (1 - frame.catalog * 0.35)
+    k.intensity = 34 * (0.55 + frame.mood.key * 0.45) * (1 - frame.catalog * 0.35)
     k.color.copy(warm).lerp(cool, frame.mood.cool)
     const r = rim.current!
     // During the reveal the rim light travels across the back of the can.
     const sweep = frame.mood.envRot
     r.position.set(p.x + 2.4 + Math.sin(sweep) * 0.8, p.y + 2.2, p.z - 2.6)
-    r.intensity = 16 * frame.mood.rim
+    r.intensity = 5 * frame.mood.rim
     r.color.copy(frame.colorA).lerp(warm, 0.3 + frame.mood.dark * 0.5)
     const r2 = rim2.current!
     r2.position.set(p.x - 2.8, p.y + 1.2, p.z - 2.2)
-    r2.intensity = 7 * frame.mood.rim
+    r2.intensity = 2.5 * frame.mood.rim
     r2.color.copy(frame.colorA).lerp(warm, 0.55)
   })
   return (
@@ -245,8 +309,8 @@ export function Lights() {
         decay={2}
         distance={20}
         castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-bias={-0.0004}
+        shadow-mapSize={tier.low ? [1024, 1024] : [4096, 4096]}
+        shadow-bias={-0.0002}
         shadow-normalBias={0.02}
       />
       <spotLight ref={rim} target={rimTarget} angle={0.5} penumbra={1} decay={2} distance={14} />

@@ -14,7 +14,7 @@ void main(){
   float x = abs(vUv.x - 0.5) * 2.0;
   float core = exp(-x * x * 900.0);
   float halo = exp(-x * x * 28.0) * 0.16;
-  float v = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+  float v = smoothstep(0.162, 0.4, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
   float open = smoothstep(abs(vUv.y - 0.45) * 2.2, abs(vUv.y - 0.45) * 2.2 + 0.2, uOpen * 1.4);
   vec3 c = mix(uColor, vec3(1.0), core * 0.85) * (core * 3.2 + halo) * v * open;
   gl_FragColor = vec4(c * uGain, 1.0);

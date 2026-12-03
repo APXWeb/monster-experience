@@ -98,10 +98,13 @@ export function Journey() {
     const ticks = Array.from(el.querySelectorAll<HTMLElement>('.register-tick'))
     const count = el.querySelector<HTMLElement>('.register-count')!
     let raf = 0
+    let wasLive = false
     const tick = () => {
       raf = requestAnimationFrame(tick)
       const live = hud.form > 0 || scroll.journey > STATIONS[2].start
-      if (!live) return
+      // One last pass after leaving the press, so no label stays behind.
+      if (!live && !wasLive) return
+      wasLive = live
       callouts.forEach((c) => {
         const a = hud[c.dataset.anchor as 'disc' | 'wall' | 'bottom' | 'neck']
         c.classList.toggle('is-on', a.on)

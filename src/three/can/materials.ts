@@ -134,13 +134,13 @@ export function makeBodyMaterial(label: LabelLayers | null, u: CanUniforms, drop
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        totalEmissiveRadiance += uEdge * (dEdge * 3.0 + gGlow * 1.3) + diffuseColor.rgb * gGfx * 0.07;
+        totalEmissiveRadiance += uEdge * (dEdge * dEdge * 0.3 + gGlow * 1.3) + diffuseColor.rgb * gGfx * 0.07;
         // Light passing across the metal: a soft vertical band riding the front.
         if (uSweepAmt > 0.001 && gl_FrontFacing) {
           float sx = (vCanUv.x - 0.5) * 4.0;
-          float band = exp(-pow((sx - uSweep) * 2.6, 2.0));
+          float band = exp(-pow((sx - uSweep) * 3.4, 2.0)) + 0.6 * smoothstep(0.1, 0.075, abs(sx - uSweep - 0.34));
           float edgeFade = 1.0 - smoothstep(0.75, 1.0, abs(sx) * 0.5);
-          totalEmissiveRadiance += vec3(0.92, 0.97, 1.0) * band * edgeFade * uSweepAmt * mix(0.9, 0.35, gInk) * mix(1.0, 0.55, gGfx);
+          totalEmissiveRadiance += vec3(0.92, 0.97, 1.0) * band * edgeFade * uSweepAmt * mix(0.5, 0.045, gInk) * mix(1.0, 0.8, gGfx) * smoothstep(0.02, 0.2, vCanUv.y) * smoothstep(0.99, 0.8, vCanUv.y);
         }`,
       )
   }
@@ -171,7 +171,7 @@ export function makeMetalMaterial(u: Pick<CanUniforms, 'uDissolve' | 'uEdge'>, c
       .replace('#include <map_fragment>', `#include <map_fragment>\n${DISSOLVE_FRAG}`)
       .replace(
         '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += uEdge * dEdge * 3.0;`,
+        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += uEdge * dEdge * dEdge * 0.3;`,
       )
   }
   m.customProgramCacheKey = () => 'can-metal'

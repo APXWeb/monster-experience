@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { assetUrl } from '@/data/products'
+import { tier } from '../tier'
 import { CAN_H, CAN_R } from './profiles'
 
 /**
@@ -11,8 +12,8 @@ import { CAN_H, CAN_R } from './profiles'
  * u = 0.5 is the front of the can; canvas row 0 is the top of the can (v = 1).
  */
 
-const W = 2048
-const H = 1536
+const W = tier.low ? 2048 : 4096
+const H = (W * 3) / 4
 const PX_U = W / (2 * Math.PI * CAN_R) // texels per unit around the circumference
 const PX_V = H / CAN_H // texels per unit of height
 
@@ -37,7 +38,7 @@ function canvas() {
 function toTexture(c: HTMLCanvasElement, renderer: THREE.WebGLRenderer, srgb = true) {
   const t = new THREE.CanvasTexture(c)
   if (srgb) t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy())
   t.wrapS = THREE.RepeatWrapping
   t.generateMipmaps = true
   t.minFilter = THREE.LinearMipmapLinearFilter
@@ -139,7 +140,7 @@ export async function buildLabel(renderer: THREE.WebGLRenderer): Promise<LabelLa
  * Tileable condensation normal map: hemispherical droplets of mixed sizes,
  * with a few elongated runs. Generated once at startup.
  */
-export function buildDroplets(size = 512) {
+export function buildDroplets(size = tier.low ? 512 : 1536) {
   const c = document.createElement('canvas')
   c.width = c.height = size
   const g = c.getContext('2d')!
@@ -168,18 +169,19 @@ export function buildDroplets(size = 512) {
       }
     }
   }
-  for (let i = 0; i < 900; i++) {
-    const r = 1.2 + Math.pow(rnd(), 3) * 7
+  for (let i = 0; i < (tier.low ? 900 : 5200); i++) {
+    const r = 1.2 + Math.pow(rnd(), 4) * 11
     drop(rnd() * size, rnd() * size, r, r * (0.9 + rnd() * 0.25))
   }
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < (tier.low ? 26 : 120); i++) {
     const r = 3 + rnd() * 4
     drop(rnd() * size, rnd() * size, r, r * (1.6 + rnd() * 1.4))
   }
   g.putImageData(img, 0, 0)
   const t = new THREE.CanvasTexture(c)
   t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.repeat.set(5, 3.4)
+  t.repeat.set(tier.low ? 5 : 2, tier.low ? 3.4 : 1.4)
+  t.anisotropy = 16
   t.needsUpdate = true
   return t
 }
@@ -196,9 +198,25 @@ export async function loadProductTexture(path: string, renderer: THREE.WebGLRend
   const t = new THREE.Texture(bitmap as unknown as HTMLImageElement)
   t.flipY = false
   t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy())
   t.generateMipmaps = true
   t.minFilter = THREE.LinearMipmapLinearFilter
   t.needsUpdate = true
   return { texture: t, aspect: bitmap.height / bitmap.width }
+}
+
+/** Finished label flattened into one colour map, for the cans running in the background. */
+export async function buildPrinted(renderer: THREE.WebGLRenderer) {
+  const l = await buildLabel(renderer)
+  const c = document.createElement('canvas')
+  c.width = W / 2
+  c.height = H / 2
+  const g = c.getContext('2d')!
+  g.fillStyle = '#cfd4d8'
+  g.fillRect(0, 0, c.width, c.height)
+  for (const k of ['base', 'graphics', 'masks'] as const) {
+    if (k !== 'masks') g.drawImage(l[k].image as HTMLCanvasElement, 0, 0, c.width, c.height)
+    l[k].dispose()
+  }
+  return toTexture(c, renderer)
 }

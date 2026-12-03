@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
@@ -10,18 +10,21 @@ import { useStore } from '@/state/store'
 import { frame } from './frame'
 import { Director } from './Director'
 import { buildEnvironment } from './env'
-import { Backdrop, Dust, Floor, Lights } from './scenes/Atmosphere'
+import { Backdrop, Dust, Floor, Lights, MirrorFloor } from './scenes/Atmosphere'
 import { JourneyCan } from './scenes/JourneyCan'
-import { Droplets, Lab, LiquidBody } from './scenes/Origin'
+import { Droplets, LiquidBody } from './scenes/Origin'
+import { Lab } from './scenes/Lab'
+import { Fluid } from './scenes/Fluid'
 import { Press } from './scenes/Press'
 import { FillLine } from './scenes/FillLine'
 import { CatalogCan, Rack } from './scenes/Catalog3D'
 import { RevealLight } from './scenes/RevealLight'
 import { tier } from './tier'
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js'
 import { Precompile } from './Precompile'
 
 const finishShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAspect: { value: 1 }, uGrain: { value: 0.035 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAspect: { value: 1 }, uGrain: { value: 0.012 } },
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform float uTime; uniform float uAspect; uniform float uGrain; varying vec2 vUv;
@@ -30,7 +33,7 @@ const finishShader = {
       vec2 d = vUv - 0.5;
       float r2 = dot(d * vec2(uAspect, 1.0), d * vec2(uAspect, 1.0));
       // whisper of lateral chroma toward the frame edge
-      vec2 off = d * r2 * 0.0025;
+      vec2 off = d * r2 * 0.0005;
       vec3 c;
       c.r = texture2D(tDiffuse, vUv + off).r;
       c.g = texture2D(tDiffuse, vUv).g;
@@ -41,18 +44,42 @@ const finishShader = {
     }`,
 }
 
+/** Contact shadows between parts. Glass, liquid and screen-space layers stay out of it. */
+class ContactPass extends GTAOPass {
+  private hidden: THREE.Object3D[] = []
+  _overrideVisibility() {
+    this.scene.traverse((o) => {
+      if ((o.userData.noAO || (o as THREE.Points).isPoints) && o.visible) {
+        o.visible = false
+        this.hidden.push(o)
+      }
+    })
+  }
+  _restoreVisibility() {
+    for (const o of this.hidden) o.visible = true
+    this.hidden.length = 0
+  }
+}
+
 function Post({ onWarm }: { onWarm: () => void }) {
   const { gl, scene, camera, size, viewport } = useThree()
   const composer = useMemo(() => {
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: tier.low ? 0 : 4 })
     const c = new EffectComposer(gl, rt)
     c.addPass(new RenderPass(scene, camera))
-    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.5, 2.2)
+    let ao: ContactPass | null = null
+    if (!tier.low) {
+      ao = new ContactPass(scene, camera, 4, 4)
+      ao.updateGtaoMaterial({ radius: 0.3, distanceExponent: 1.4, thickness: 0.5, scale: 1.2, samples: 16, distanceFallOff: 1, screenSpaceRadius: false })
+      ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1.5, rings: 2, samples: 16 })
+      c.addPass(ao)
+    }
+    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.55, 2.6)
     c.addPass(bloom)
     c.addPass(new OutputPass())
     const fin = new ShaderPass(finishShader)
     c.addPass(fin)
-    return { c, bloom, fin }
+    return { c, bloom, fin, ao }
   }, [gl, scene, camera])
 
   useEffect(() => {
@@ -68,7 +95,9 @@ function Post({ onWarm }: { onWarm: () => void }) {
   useFrame(() => {
     composer.fin.uniforms.uTime.value = frame.reduced ? 0 : frame.time % 10
     composer.fin.uniforms.uAspect.value = size.width / size.height
-    composer.bloom.strength = 0.32 + frame.mood.dark * 0.1
+    // The dissolving can has no solid surface to ground.
+    if (composer.ao) composer.ao.enabled = frame.t > 0.24 && frame.catalog < 0.3
+    composer.bloom.strength = 0.1 + frame.mood.dark * 0.03
     composer.c.render(frame.dt)
   }, 1)
   return target ? <Precompile onDone={onWarm} target={target} /> : null
@@ -77,7 +106,7 @@ function Post({ onWarm }: { onWarm: () => void }) {
 function Environment() {
   const { gl, scene } = useThree()
   useEffect(() => {
-    const rt = buildEnvironment(gl)
+    const rt = buildEnvironment(gl, tier.low ? 256 : 512)
     scene.environment = rt.texture
     return () => {
       scene.environment = null
@@ -132,12 +161,18 @@ function Scene() {
       <Environment />
       <Backdrop />
       <Lights />
-      <Floor />
+      {rich ? <MirrorFloor /> : <Floor />}
       <Dust count={rich ? 900 : 380} />
       <JourneyCan onReady={onReady} />
-      <Droplets count={rich ? 700 : 300} rich={rich} />
-      <LiquidBody resolution={rich ? 44 : 28} rich={rich} />
-      <Lab rich={rich} />
+      {rich ? (
+        <Fluid />
+      ) : (
+        <>
+          <Droplets count={300} rich={false} />
+          <LiquidBody resolution={28} rich={false} />
+        </>
+      )}
+      <Lab />
       <Press />
       <FillLine />
       <RevealLight />
@@ -169,7 +204,9 @@ export default function Stage() {
         })
       }}
     >
-      <Scene />
+      <Suspense fallback={null}>
+        <Scene />
+      </Suspense>
     </Canvas>
   )
 }

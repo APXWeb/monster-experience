@@ -118,13 +118,14 @@ const CAM_DESKTOP: [number, ...number[]][] = [
   [st('origem', 0.35), 0.45, 0.25, 3.7, 0, 0.05, 0, 32, 0.16],
   [st('origem', 0.75), 0.7, 0.32, 3.2, 0, 0.05, 0, 32, 0.14],
   [st('origem', 1), 0.75, 0.4, 3.15, 0, 0.0, 0, 32, 0.14],
-  [st('formulacao', 0.4), 1.0, 1.15, 5.1, 0.1, -0.35, 0, 34, 0.07],
-  [st('formulacao', 0.82), 1.15, 1.3, 5.4, 0.12, -0.4, 0, 34, 0.07],
-  [st('formacao', 0.0), 4.4, 1.35, 4.9, 4.4, -0.4, 0, 34, 0.12],
-  [st('formacao', 0.14), 7.9, 0.25, 4.5, 7.0, -0.55, 0, 34, 0.14],
-  [st('formacao', 0.4), 7.95, 0.3, 4.4, 7.0, -0.45, 0, 34, 0.14],
-  [st('formacao', 0.75), 8.2, 1.15, 4.2, 7.0, -0.05, 0, 34, 0.14],
-  [st('formacao', 1), 8.25, 1.1, 4.3, 7.0, 0.0, 0, 34, 0.14],
+  [st('formulacao', 0.2), 0.92, 0.72, 4.9, 0.06, 0.22, 0, 34, 0.1],
+  [st('formulacao', 0.4), 1.0, 1.15, 5.1, 0.1, -0.35, 0, 34, 0.12],
+  [st('formulacao', 0.82), 1.15, 1.3, 5.4, 0.12, -0.4, 0, 34, 0.12],
+  [st('formacao', 0.0), 4.4, 1.35, 4.9, 4.4, -0.4, 0, 34, 0.19],
+  [st('formacao', 0.14), 7.9, 0.25, 4.5, 7.0, -0.55, 0, 34, 0.19],
+  [st('formacao', 0.4), 7.95, 0.3, 4.4, 7.0, -0.45, 0, 34, 0.19],
+  [st('formacao', 0.75), 8.2, 1.15, 4.2, 7.0, -0.05, 0, 34, 0.19],
+  [st('formacao', 1), 8.25, 1.1, 4.3, 7.0, 0.0, 0, 34, 0.19],
   [st('identidade', 0.25), 7.8, 0.55, 3.2, 7.0, 0.05, 0, 32, 0.15],
   [st('identidade', 0.85), 7.6, 0.4, 3.0, 7.0, 0.1, 0, 32, 0.15],
   [st('identidade', 1), 7.65, 0.45, 3.2, 7.0, 0.0, 0, 32, 0.14],
@@ -274,7 +275,7 @@ export function moodAt(t: number, out: Mood) {
   const press = local(t, 'formacao', 0, 0.3)
   const reveal = local(t, 'revelacao')
   out.cool = clamp01(smooth(lab) * 0.7 + smooth(press) * 0.3 - smooth(local(t, 'envase', 0.6, 1)) * 0.6)
-  out.dark = smooth(segment(reveal, 0.0, 0.22)) * (1 - smooth(segment(reveal, 0.82, 1)) * 0.25)
+  out.dark = smooth(segment(reveal, 0.0, 0.22)) * (1 - smooth(segment(reveal, 0.78, 1)) * 0.6)
   out.env = lerp(1, 0.2, out.dark)
   out.envRot = lerp(-1.1, 1.25, smoother(segment(reveal, 0.18, 0.78)))
   out.key = lerp(1, 0.18, out.dark)
